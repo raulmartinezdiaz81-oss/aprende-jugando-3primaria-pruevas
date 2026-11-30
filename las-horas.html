@@ -701,6 +701,7 @@
       /* =====================================================================
          INTEGRACIÓN DIRECTA CON EL MARCADOR PRINCIPAL DE LA APP
          ===================================================================== */
+      const PROFILE_KEY = 'aprende_jugando_3primaria_modular_v1';
       const SHARED_EVENT_CHANNEL = 'aprende_jugando_puntos_sync';
       let bcChannel = null;
       try {
@@ -715,163 +716,63 @@
         return null;
       }
 
-      function isLikelyPointsKey(key) {
-        if (!key) return false;
-        const k = key.toLowerCase();
-        if (k.indexOf('streak') !== -1 || k.indexOf('racha') !== -1 || k.indexOf('clock') !== -1 || k.indexOf('hora') !== -1) {
-          return false;
-        }
-        return (
-          k.indexOf('punto') !== -1 ||
-          k.indexOf('point') !== -1 ||
-          k.indexOf('estrella') !== -1 ||
-          k.indexOf('star') !== -1 ||
-          k.indexOf('score') !== -1 ||
-          k.indexOf('aprende') !== -1 ||
-          k.indexOf('3primaria') !== -1 ||
-          k.indexOf('3_primaria') !== -1 ||
-          k.indexOf('user') !== -1 ||
-          k.indexOf('perfil') !== -1 ||
-          k.indexOf('profile') !== -1 ||
-          k.indexOf('state') !== -1
-        );
-      }
-
       function readMainAppScore() {
-        let mainScore = null;
-
-        // 1. Si está dentro de index.html (iframe o ventana contenedora)
         try {
-          if (window.parent && window.parent !== window) {
-            if (typeof window.parent.getGlobalPoints === 'function') {
-              const s = extractNumber(window.parent.getGlobalPoints());
-              if (s !== null) return s;
-            }
-            const parentDoc = window.parent.document;
-            if (parentDoc) {
-              const els = parentDoc.querySelectorAll('[id*="punto"], [id*="point"], [id*="estrella"], [id*="star"], [id*="score"]');
-              for (let i = 0; i < els.length; i++) {
-                const txt = (els[i].textContent || '').replace(/[^0-9.-]/g, '').trim();
-                const n = extractNumber(txt);
-                if (n !== null && txt.length > 0 && txt.length <= 7) {
-                  mainScore = n;
-                  break;
-                }
+          const raw = localStorage.getItem(PROFILE_KEY);
+          if (raw) {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') {
+              if (obj.avatar && $('header-avatar')) $('header-avatar').textContent = obj.avatar;
+              if (obj.name && $('header-subtag')) {
+                $('header-subtag').textContent = '3º de Primaria · Alumno/a: ' + obj.name;
               }
+              const pts = extractNumber(obj.points);
+              if (pts !== null) return pts;
             }
           }
         } catch (e) {}
 
-        // 2. Buscar en localStorage claves que pertenezcan a la app principal
         try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (!isLikelyPointsKey(key)) continue;
-            const raw = localStorage.getItem(key);
-            if (raw === null) continue;
-
-            const directNum = extractNumber(raw);
-            if (directNum !== null) {
-              mainScore = directNum;
-              break;
-            }
-
-            try {
-              const obj = JSON.parse(raw);
-              if (obj && typeof obj === 'object') {
-                if (obj.avatar && $('header-avatar')) $('header-avatar').textContent = obj.avatar;
-                if (obj.name && $('header-subtag')) {
-                  $('header-subtag').textContent = '3º de Primaria · Alumno/a: ' + obj.name;
-                }
-                const fields = ['totalPoints', 'points', 'puntos', 'totalStars', 'stars', 'estrellas', 'score'];
-                for (let f = 0; f < fields.length; f++) {
-                  const val = extractNumber(obj[fields[f]]);
-                  if (val !== null) {
-                    mainScore = val;
-                    break;
-                  }
-                }
-                if (mainScore !== null) break;
-              }
-            } catch (err) {}
+          if (window.parent && window.parent !== window && typeof window.parent.getGlobalPoints === 'function') {
+            const s = extractNumber(window.parent.getGlobalPoints());
+            if (s !== null) return s;
           }
         } catch (e) {}
 
-        return mainScore !== null ? mainScore : 0;
+        return 0;
       }
 
       function addPointsToMainApp(pts) {
-        const currentMain = readMainAppScore();
-        const updatedMain = currentMain + pts;
-
-        // Mostrar en el marcador de esta pantalla la suma real con el marcador principal
-        state.score = updatedMain;
-        updateHUD();
-
-        let updatedAnyStorage = false;
+        let updatedTotal = readMainAppScore() + pts;
 
         try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (!isLikelyPointsKey(key)) continue;
-            const raw = localStorage.getItem(key);
-            if (raw === null) continue;
-
-            if (extractNumber(raw) !== null) {
-              localStorage.setItem(key, String(updatedMain));
-              updatedAnyStorage = true;
-              continue;
-            }
-
-            try {
-              const obj = JSON.parse(raw);
-              if (obj && typeof obj === 'object') {
-                let changed = false;
-                const fields = ['totalPoints', 'points', 'puntos', 'totalStars', 'stars', 'estrellas', 'score'];
-                for (let f = 0; f < fields.length; f++) {
-                  const prop = fields[f];
-                  if (typeof obj[prop] === 'number') {
-                    obj[prop] = updatedMain;
-                    changed = true;
-                  }
-                }
-                if (obj.subjectPoints && typeof obj.subjectPoints === 'object') {
-                  obj.subjectPoints.mates = (obj.subjectPoints.mates || 0) + pts;
-                  changed = true;
-                }
-                if (changed) {
-                  localStorage.setItem(key, JSON.stringify(obj));
-                  updatedAnyStorage = true;
-                }
-              }
-            } catch (err) {}
-          }
+          const raw = localStorage.getItem(PROFILE_KEY);
+          const obj = raw ? JSON.parse(raw) : {
+            initialized: true,
+            name: 'Campeón',
+            avatar: '🦁',
+            points: 0,
+            level: 1,
+            dailyCount: 0,
+            lastDailyDate: '',
+            subjectPoints: {}
+          };
+          obj.points = (typeof obj.points === 'number' ? obj.points : 0) + pts;
+          obj.subjectPoints = obj.subjectPoints || {};
+          obj.subjectPoints.mates = (typeof obj.subjectPoints.mates === 'number' ? obj.subjectPoints.mates : 0) + pts;
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(obj));
+          updatedTotal = obj.points;
         } catch (e) {}
 
-        if (!updatedAnyStorage) {
-          try {
-            const existingRaw = localStorage.getItem('aprende_jugando_3primaria_v1');
-            const baseObj = existingRaw ? JSON.parse(existingRaw) : {};
-            baseObj.totalPoints = updatedMain;
-            baseObj.points = updatedMain;
-            baseObj.stars = updatedMain;
-            baseObj.subjectPoints = baseObj.subjectPoints || {};
-            baseObj.subjectPoints.mates = (baseObj.subjectPoints.mates || 0) + pts;
-            localStorage.setItem('aprende_jugando_3primaria_v1', JSON.stringify(baseObj));
-          } catch (e) {}
-        }
+        state.score = updatedTotal;
+        updateHUD();
 
-        // Avisar a index.html si está abierto o en ventana padre
         try {
-          if (window.parent && window.parent !== window) {
-            if (typeof window.parent.addGlobalPoints === 'function') {
-              window.parent.addGlobalPoints(pts);
-            } else if (typeof window.parent.onChildPointsAdded === 'function') {
-              window.parent.onChildPointsAdded(pts, updatedMain);
-            }
+          if (window.parent && window.parent !== window && typeof window.parent.addGlobalPoints === 'function') {
+            window.parent.addGlobalPoints(pts);
           }
           if (bcChannel) {
-            bcChannel.postMessage({ type: 'SCORE_UPDATED', added: pts, total: updatedMain });
+            bcChannel.postMessage({ type: 'SCORE_UPDATED', added: pts, total: updatedTotal });
           }
         } catch (e) {}
       }
@@ -881,7 +782,11 @@
         updateHUD();
       }
 
-      window.addEventListener('storage', syncScoreWithMainApp);
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key === PROFILE_KEY || e.key === null) {
+          syncScoreWithMainApp();
+        }
+      });
       window.addEventListener('focus', syncScoreWithMainApp);
 
       /* =====================================================================
