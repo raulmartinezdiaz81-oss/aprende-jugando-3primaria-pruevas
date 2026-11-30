@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asignaturas · Las Horas</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1c2944;
+      --surface-3: #243456;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --gold: #fbbf24;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+
+    /* Header & Live Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #081226;
+      display: grid;
+      place-items: center;
+      font-size: 1.4rem;
+      font-weight: 900;
+    }
+
+    .live-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #090e1a;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 0.9rem;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .stat-chip {
+      background: var(--surface-2);
+      padding: 7px 12px;
+      border-radius: 10px;
+    }
+
+    /* Home Screen / Hub */
+    .hero-card {
+      background: linear-gradient(135deg, rgba(56,189,248,0.16), rgba(167,139,250,0.16));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 22px;
+      padding: 20px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .hero-live-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 2rem;
+      font-weight: 900;
+      color: var(--accent);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #061021;
+      font-weight: 800;
+      padding: 11px 18px;
+    }
+
+    .secondary-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 9px 14px;
+      font-weight: 600;
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin: 18px 0 10px;
+      font-weight: 800;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .game-card {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 16px;
+      text-align: left;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .game-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .game-card .tag {
+      align-self: flex-start;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56,189,248,0.15);
+      color: var(--accent);
+    }
+
+    .game-card.fun .tag {
+      background: rgba(251,191,36,0.18);
+      color: var(--gold);
+    }
+
+    .game-card strong { font-size: 1.02rem; }
+    .game-card span { font-size: 0.83rem; color: var(--muted); line-height: 1.35; }
+
+    /* Game View */
+    .game-panel {
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .game-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 16px;
+    }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font: inherit;
+    }
+
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+      align-items: center;
+      margin: 18px 0;
+    }
+
+    .clock-card {
+      background: var(--surface-2);
+      border-radius: 20px;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.07);
+      min-width: 245px;
+    }
+
+    .digital-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 2.35rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: #070b14;
+      color: var(--accent);
+      padding: 14px 20px;
+      border-radius: 14px;
+      border: 2px solid rgba(56,189,248,0.28);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .opt-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 14px;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .opt-btn:hover { border-color: var(--accent); }
+    .opt-btn.correct { background: rgba(34,197,94,0.24); border-color: var(--ok); color: #bbf7d0; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.24); border-color: var(--bad); color: #fecaca; }
+
+    .feedback-bar {
+      margin-top: 16px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-weight: 700;
+    }
+    .feedback-bar.show { display: flex; }
+    .feedback-bar.ok { background: rgba(34,197,94,0.18); color: #86efac; }
+    .feedback-bar.bad { background: rgba(239,68,68,0.18); color: #fca5a5; }
+
+    .next-btn {
+      background: var(--ok);
+      color: #052e16;
+      font-weight: 900;
+      padding: 9px 16px;
+    }
+
+    /* Pairs Grid */
+    .pairs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+    }
+    .pair-tile {
+      background: var(--surface-2);
+      border: 2px solid rgba(255,255,255,0.1);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 14px;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+    .pair-tile.selected { border-color: var(--accent); background: rgba(56,189,248,0.18); }
+    .pair-tile.matched { border-color: var(--ok); background: rgba(34,197,94,0.2); opacity: 0.7; pointer-events: none; }
+
+    /* Stop second big button */
+    .stop-big-btn {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 900;
+      padding: 16px 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(239,68,68,0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🕒</div>
+        <div>
+          <div style="font-size:0.76rem; color:var(--accent); font-weight:800;">ASIGNATURAS · LAS HORAS</div>
+          <div style="font-weight:800; font-size:1.1rem;">Reloj Analógico, Digital y Tiempo Real</div>
+        </div>
+      </div>
+
+      <div class="live-pill" id="topLivePill">
+        <span class="live-dot"></span>
+        <span>Ahora: <strong id="headerLiveClock">--:--:--</strong></span>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-chip">⭐ <span id="scoreVal">0</span> pts</div>
+        <div class="stat-chip">🔥 <span id="streakVal">0</span></div>
+      </div>
+    </div>
+
+    <!-- HOME HUB -->
+    <div id="homeView">
+      <div class="hero-card">
+        <div>
+          <div style="font-size:0.8rem; color:var(--accent); font-weight:800; margin-bottom:4px;">HORA EXACTA EN ESTE MOMENTO</div>
+          <div class="hero-live-time" id="heroLiveDigital">--:--:--</div>
+          <div id="heroLiveSpoken" style="color:#e2e8f0; font-weight:600; margin-top:4px;">Cargando hora...</div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="primary-btn" id="heroSpeakBtn">🔊 Escuchar hora actual</button>
+          <button class="secondary-btn" onclick="openGame('live-clock')">Abrir Reloj en Vivo →</button>
+        </div>
+      </div>
+
+      <div class="section-title">📚 Juegos de Aprendizaje</div>
+      <div class="games-grid">
+        <button class="game-card" onclick="openGame('analog-digital')">
+          <span class="tag">BÁSICO</span>
+          <strong>1. Analógico ↔ Digital</strong>
+          <span>Lee las manecillas y elige su hora digital o pon la hora en el reloj.</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('listen-audio')">
+          <span class="tag">AUDIO VOZ</span>
+          <strong>2. Escucha cómo se dice</strong>
+          <span>Oye frases como «las cuatro menos cuarto» y acierta el reloj.</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('crazy-clock')">
+          <span class="tag">VISUAL</span>
+          <strong>3. El Reloj Loco (Sin números)</strong>
+          <span>Oriéntate solo por la posición de las agujas en esferas originales.</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('time-math')">
+          <span class="tag">CÁLCULO</span>
+          <strong>4. ¿Qué hora será dentro de…?</strong>
+          <span>Suma y resta minutos en situaciones reales (entreno, cole, merienda).</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('day-night')">
+          <span class="tag">12H / 24H</span>
+          <strong>5. Mañana, Tarde o Noche</strong>
+          <span>Distingue entre las 08:30 y las 20:30 según el momento del día.</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('detective')">
+          <span class="tag">LÓGICA</span>
+          <strong>6. Detective del Reloj Roto</strong>
+          <span>Descubre qué reloj dice la verdad con pistas de adelanto o retraso.</span>
+        </button>
+
+        <button class="game-card" onclick="openGame('pairs')">
+          <span class="tag">PAREJAS</span>
+          <strong>7. Conecta Analógico y Digital</strong>
+          <span>Empareja cada reloj analógico con su hora digital o escrita.</span>
+        </button>
+      </div>
+
+      <div class="section-title">🎮 Entretenimiento y Tiempo Real</div>
+      <div class="games-grid">
+        <button class="game-card fun" onclick="openGame('stop-second')">
+          <span class="tag">REFLEJOS</span>
+          <strong>8. ¡Para el Segundero!</strong>
+          <span>Frena la aguja roja justo en el segundo exacto que te piden.</span>
+        </button>
+
+        <button class="game-card fun" onclick="openGame('live-clock')">
+          <span class="tag">TIEMPO REAL</span>
+          <strong>9. Mi Reloj en Vivo + Retos</strong>
+          <span>Hora real sincronizada, cómo se lee y preguntas con la hora actual.</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ACTIVE GAME VIEW -->
+    <div id="gameView" style="display:none;">
+      <div class="game-panel">
+        <div class="game-header">
+          <button class="secondary-btn" onclick="goHome()">← Volver a Las Horas</button>
+          <div class="controls-strip" id="globalControls">
+            <select id="clockSkinSelect" title="Estilo de reloj">
+              <option value="classic">Estilo: Clásico</option>
+              <option value="roman">Estilo: Romano (I-XII)</option>
+              <option value="alarm">Estilo: Despertador retro</option>
+              <option value="neon">Estilo: Neón futurista</option>
+              <option value="minimal">Estilo: Minimal (sin números)</option>
+            </select>
+            <select id="difficultySelect" title="Dificultad">
+              <option value="30">Nivel: En punto y medias</option>
+              <option value="15" selected>Nivel: Cuartos (00, 15, 30, 45)</option>
+              <option value="5">Nivel: Cada 5 minutos</option>
+            </select>
+          </div>
+        </div>
+
+        <h2 id="gameTitle" style="margin:0 0 6px;">Título del juego</h2>
+        <p id="gameDesc" style="margin:0 0 14px; color:var(--muted);"></p>
+
+        <div id="gameBody"></div>
+
+        <div class="feedback-bar" id="feedbackBar">
+          <span id="feedbackText"></span>
+          <button class="next-btn" id="nextRoundBtn">Siguiente reto →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      currentGame: null,
+      skin: 'classic',
+      step: 15,
+      score: 0,
+      streak: 0,
+      answered: false,
+      target: { h: 10, m: 15 },
+      guess: { h: 12, m: 0 },
+      rafId: null,
+      stopGame: {
+        running: false,
+        targetSec: 15,
+        speed: 1,
+        blind: false,
+        startTime: 0,
+        currentSec: 0
+      },
+      pairsSelected: null,
+      pairsMatched: 0
+    };
+
+    const ROMAN = { 12:'XII', 1:'I', 2:'II', 3:'III', 4:'IV', 5:'V', 6:'VI', 7:'VII', 8:'VIII', 9:'IX', 10:'X', 11:'XI' };
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function fmtHM(h, m) { return `${pad(h)}:${pad(m)}`; }
+
+    function hourName(h12) {
+      return ['doce','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'][h12];
+    }
+
+    function timeToSpanish(h24, m, includePeriod = false) {
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      const next12 = (h12 % 12) + 1;
+      const art = h12 === 1 ? 'La' : 'Las';
+      const nextArt = next12 === 1 ? 'La' : 'Las';
+
+      let base = '';
+      if (m === 0) base = `${art} ${hourName(h12)} en punto`;
+      else if (m === 15) base = `${art} ${hourName(h12)} y cuarto`;
+      else if (m === 30) base = `${art} ${hourName(h12)} y media`;
+      else if (m < 45) base = `${art} ${hourName(h12)} y ${m}`;
+      else if (m === 45) base = `${nextArt} ${hourName(next12)} menos cuarto`;
+      else base = `${nextArt} ${hourName(next12)} menos ${60 - m}`;
+
+      if (!includePeriod) return base;
+      if (h24 >= 6 && h24 < 12) return `${base} de la mañana`;
+      if (h24 >= 12 && h24 < 20) return `${base} de la tarde`;
+      return `${base} de la noche`;
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'es-ES';
+      u.rate = 0.96;
+      window.speechSynthesis.speak(u);
+    }
+
+    function addPoints(pts) {
+      state.score += pts;
+      state.streak += 1;
+      document.getElementById('scoreVal').textContent = state.score;
+      document.getElementById('streakVal').textContent = state.streak;
+    }
+
+    function resetStreak() {
+      state.streak = 0;
+      document.getElementById('streakVal').textContent = 0;
+    }
+
+    function randTime(step = state.step, onlyDay = false) {
+      const h = onlyDay ? (1 + Math.floor(Math.random() * 12)) : Math.floor(Math.random() * 24);
+      const count = 60 / step;
+      const m = Math.floor(Math.random() * count) * step;
+      return { h, m };
+    }
+
+    function drawClockSVG(size, { h, m, s = null }, skin = state.skin, options = {}) {
+      const { hideNumbers = false, targetSec = null, hideSecondHand = false } = options;
+      let parts = [];
+
+      if (skin === 'alarm') {
+        parts.push(`<circle cx="-66" cy="-66" r="22" fill="#f59e0b" stroke="#fef08a" stroke-width="3"/>`);
+        parts.push(`<circle cx="66" cy="-66" r="22" fill="#f59e0b" stroke="#fef08a" stroke-width="3"/>`);
+        parts.push(`<line x1="-50" y1="74" x2="-70" y2="96" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>`);
+        parts.push(`<line x1="50" y1="74" x2="70" y2="96" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>`);
+      }
+
+      const bg = skin === 'alarm' ? '#fffbeb' : (skin === 'neon' ? '#050816' : '#0f172a');
+      const ring = skin === 'alarm' ? '#f59e0b' : (skin === 'neon' ? '#a78bfa' : '#38bdf8');
+      parts.push(`<circle cx="0" cy="0" r="94" fill="${bg}" stroke="${ring}" stroke-width="5"/>`);
+
+      if (!hideNumbers) {
+        for (let i = 0; i < 60; i++) {
+          const ang = (i * 6 - 90) * Math.PI / 180;
+          const isH = i % 5 === 0;
+          const r1 = isH ? 78 : 85;
+          const r2 = 90;
+          const col = skin === 'alarm' ? '#1e293b' : (isH ? '#f8fafc' : '#475569');
+          parts.push(`<line x1="${Math.cos(ang)*r1}" y1="${Math.sin(ang)*r1}" x2="${Math.cos(ang)*r2}" y2="${Math.sin(ang)*r2}" stroke="${col}" stroke-width="${isH?3:1.2}"/>`);
+        }
+
+        if (skin !== 'minimal') {
+          for (let n = 1; n <= 12; n++) {
+            const ang = (n * 30 - 90) * Math.PI / 180;
+            const r = 61;
+            const label = skin === 'roman' ? ROMAN[n] : n;
+            const col = skin === 'alarm' ? '#0f172a' : (skin === 'neon' ? '#38bdf8' : '#e2e8f0');
+            parts.push(`<text x="${Math.cos(ang)*r}" y="${Math.sin(ang)*r + 5}" text-anchor="middle" fill="${col}" font-size="${skin==='roman'?13:15}" font-weight="800">${label}</text>`);
+          }
+        }
+      } else {
+        // Solo 4 puntos cardinales sutiles
+        [0, 90, 180, 270].forEach(deg => {
+          const ang = (deg - 90) * Math.PI / 180;
+          parts.push(`<circle cx="${Math.cos(ang)*84}" cy="${Math.sin(ang)*84}" r="3.5" fill="#475569"/>`);
+        });
+      }
+
+      if (targetSec !== null) {
+        const tAng = (targetSec * 6 - 90) * Math.PI / 180;
+        parts.push(`<circle cx="${Math.cos(tAng)*84}" cy="${Math.sin(tAng)*84}" r="7" fill="#22c55e" stroke="#ffffff" stroke-width="2"/>`);
+      }
+
+      const hAng = ((h % 12) + m / 60) * 30;
+      const mAng = m * 6;
+      const hCol = skin === 'alarm' ? '#0f172a' : '#f8fafc';
+
+      parts.push(`<line x1="0" y1="0" x2="0" y2="-45" stroke="${hCol}" stroke-width="6.5" stroke-linecap="round" transform="rotate(${hAng})"/>`);
+      parts.push(`<line x1="0" y1="0" x2="0" y2="-70" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round" transform="rotate(${mAng})"/>`);
+
+      if (s !== null && !hideSecondHand) {
+        const sAng = s * 6;
+        parts.push(`<line x1="0" y1="14" x2="0" y2="-78" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" transform="rotate(${sAng})"/>`);
+      }
+
+      parts.push(`<circle cx="0" cy="0" r="6" fill="#a78bfa"/>`);
+      return `<svg width="${size}" height="${size}" viewBox="-110 -110 220 220">${parts.join('')}</svg>`;
+    }
+
+    function showFeedback(ok, text) {
+      const bar = document.getElementById('feedbackBar');
+      bar.className = `feedback-bar show ${ok ? 'ok' : 'bad'}`;
+      document.getElementById('feedbackText').textContent = text;
+    }
+
+    function hideFeedback() {
+      document.getElementById('feedbackBar').className = 'feedback-bar';
+    }
+
+    function stopAnimations() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      state.stopGame.running = false;
+    }
+
+    function goHome() {
+      stopAnimations();
+      state.currentGame = null;
+      document.getElementById('homeView').style.display = 'block';
+      document.getElementById('gameView').style.display = 'none';
+    }
+
+    function openGame(gameId) {
+      stopAnimations();
+      state.currentGame = gameId;
+      document.getElementById('homeView').style.display = 'none';
+      document.getElementById('gameView').style.display = 'block';
+      document.getElementById('globalControls').style.display =
+        ['stop-second', 'live-clock'].includes(gameId) ? 'none' : 'flex';
+      renderRound();
+    }
+
+    function renderRound() {
+      stopAnimations();
+      hideFeedback();
+      state.answered = false;
+      const body = document.getElementById('gameBody');
+      const title = document.getElementById('gameTitle');
+      const desc = document.getElementById('gameDesc');
+      body.innerHTML = '';
+
+      const g = state.currentGame;
+
+      // 1. ANALÓGICO <-> DIGITAL
+      if (g === 'analog-digital') {
+        const subMode = Math.random() < 0.5 ? 'read' : 'set';
+        state.target = randTime(state.step);
+        state.guess = { h: 12, m: 0 };
+
+        if (subMode === 'read') {
+          title.textContent = '1. Analógico → Digital';
+          desc.textContent = 'Mira dónde apuntan las agujas y elige la hora correcta.';
+          body.innerHTML = `<div class="stage"><div class="clock-card">${drawClockSVG(220, state.target)}</div></div><div class="options-grid" id="opts"></div>`;
+
+          const correct = fmtHM(state.target.h, state.target.m);
+          const set = new Set([correct]);
+          while (set.size < 4) {
+            const t = randTime(state.step);
+            set.add(fmtHM(t.h, t.m));
+          }
+          [...set].sort(() => Math.random() - 0.5).forEach(val => {
+            const b = document.createElement('button');
+            b.className = 'opt-btn';
+            b.textContent = val;
+            b.onclick = () => {
+              if (state.answered) return;
+              state.answered = true;
+              const ok = val === correct;
+              b.classList.add(ok ? 'correct' : 'wrong');
+              if (ok) { addPoints(10); speak('¡Muy bien!'); } else resetStreak();
+              showFeedback(ok, ok ? `¡Genial! Son ${timeToSpanish(state.target.h, state.target.m)} (${correct}).` : `Era ${correct} (${timeToSpanish(state.target.h, state.target.m)}).`);
+            };
+            document.getElementById('opts').appendChild(b);
+          });
+        } else {
+          title.textContent = '1. Digital → Pon las manecillas';
+          desc.textContent = 'Ajusta el reloj analógico para que marque exactamente la hora digital.';
+          const speech = timeToSpanish(state.target.h, state.target.m);
+          body.innerHTML = `
+            <div class="stage">
+              <div class="clock-card" id="setClockBox">${drawClockSVG(220, state.guess)}</div>
+              <div class="clock-card">
+                <div style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">HORA OBJETIVO</div>
+                <div class="digital-box">${fmtHM(state.target.h, state.target.m)}</div>
+                <div style="margin-top:8px; font-weight:700;">${speech}</div>
+                <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
+                  <button class="secondary-btn" id="hMinus">-1 h</button>
+                  <button class="secondary-btn" id="hPlus">+1 h</button>
+                  <button class="secondary-btn" id="mMinus">-${state.step} m</button>
+                  <button class="secondary-btn" id="mPlus">+${state.step} m</button>
+                </div>
+                <button class="primary-btn" style="margin-top:14px; width:100%;" id="checkSetBtn">Comprobar reloj</button>
+              </div>
+            </div>`;
+          const refresh = () => {
+            document.getElementById('setClockBox').innerHTML = drawClockSVG(220, state.guess);
+          };
+          document.getElementById('hPlus').onclick = () => { state.guess.h = (state.guess.h + 1) % 24; refresh(); };
+          document.getElementById('hMinus').onclick = () => { state.guess.h = (state.guess.h + 23) % 24; refresh(); };
+          document.getElementById('mPlus').onclick = () => { state.guess.m = (state.guess.m + state.step) % 60; refresh(); };
+          document.getElementById('mMinus').onclick = () => { state.guess.m = (state.guess.m - state.step + 60) % 60; refresh(); };
+          document.getElementById('checkSetBtn').onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = (state.guess.h % 12) === (state.target.h % 12) && state.guess.m === state.target.m;
+            if (ok) { addPoints(15); speak('¡Perfecto!'); } else resetStreak();
+            showFeedback(ok, ok ? `¡Clavado! Has puesto ${speech}.` : `Tu reloj marca ${fmtHM(state.guess.h % 12 || 12, state.guess.m)} y pedíamos ${speech}.`);
+          };
+        }
+      }
+
+      // 2. ESCUCHA CÓMO SE DICE
+      if (g === 'listen-audio') {
+        state.target = randTime(state.step);
+        const phrase = timeToSpanish(state.target.h, state.target.m);
+        title.textContent = '2. Escucha cómo se dice la hora';
+        desc.textContent = 'Pulsa el altavoz, escucha con atención y elige el reloj correcto.';
+        speak(phrase);
+
+        body.innerHTML = `
+          <div style="text-align:center; margin:12px 0 18px;">
+            <button class="primary-btn" id="replayVoiceBtn" style="font-size:1.05rem;">🔊 Volver a escuchar la hora</button>
+          </div>
+          <div class="options-grid" id="audioOpts"></div>`;
+        document.getElementById('replayVoiceBtn').onclick = () => speak(phrase);
+
+        const correctKey = `${state.target.h % 12}:${state.target.m}`;
+        const list = [{ key: correctKey, t: state.target }];
+        while (list.length < 4) {
+          const alt = randTime(state.step);
+          const k = `${alt.h % 12}:${alt.m}`;
+          if (!list.some(x => x.key === k)) list.push({ key: k, t: alt });
+        }
+        list.sort(() => Math.random() - 0.5).forEach(item => {
+          const btn = document.createElement('button');
+          btn.className = 'opt-btn';
+          btn.innerHTML = `${drawClockSVG(135, item.t)}<div style="margin-top:6px;">${fmtHM(item.t.h, item.t.m)}</div>`;
+          btn.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = item.key === correctKey;
+            btn.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) { addPoints(12); speak('¡Correcto!'); } else resetStreak();
+            showFeedback(ok, ok ? `¡Bien oído! "${phrase}" es ${fmtHM(state.target.h, state.target.m)}.` : `La frase era "${phrase}" (${fmtHM(state.target.h, state.target.m)}).`);
+          };
+          document.getElementById('audioOpts').appendChild(btn);
+        });
+      }
+
+      // 3. EL RELOJ LOCO (SIN NÚMEROS)
+      if (g === 'crazy-clock') {
+        state.target = randTime(15);
+        const phrase = timeToSpanish(state.target.h, state.target.m);
+        title.textContent = '3. El Reloj Loco (Sin números ni rayitas)';
+        desc.textContent = 'Fíjate solo en la orientación: arriba en punto, derecha y cuarto, abajo y media, izquierda menos cuarto.';
+
+        body.innerHTML = `
+          <div class="stage">
+            <div class="clock-card">${drawClockSVG(230, state.target, 'classic', { hideNumbers: true })}</div>
+          </div>
+          <div class="options-grid" id="crazyOpts"></div>`;
+
+        const set = new Set([phrase]);
+        while (set.size < 4) {
+          const alt = randTime(15);
+          set.add(timeToSpanish(alt.h, alt.m));
+        }
+        [...set].sort(() => Math.random() - 0.5).forEach(opt => {
+          const b = document.createElement('button');
+          b.className = 'opt-btn';
+          b.textContent = opt;
+          b.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = opt === phrase;
+            b.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) { addPoints(15); speak(phrase); } else resetStreak();
+            showFeedback(ok, ok ? `¡Ojo de halcón! Era "${phrase}".` : `Era "${phrase}" (${fmtHM(state.target.h, state.target.m)}).`);
+          };
+          document.getElementById('crazyOpts').appendChild(b);
+        });
+      }
+
+      // 4. SUMA Y RESTA DE TIEMPO
+      if (g === 'time-math') {
+        const base = randTime(15);
+        const deltas = [15, 20, 30, 45, 60, -15, -30];
+        const delta = deltas[Math.floor(Math.random() * deltas.length)];
+        const totalMin = (base.h * 60 + base.m + delta + 1440) % 1440;
+        const ans = { h: Math.floor(totalMin / 60), m: totalMin % 60 };
+
+        const scenarios = delta > 0
+          ? [`El entrenamiento dura ${delta} minutos. ¿A qué hora termina?`, `Faltan ${delta} minutos para empezar el partido. ¿A qué hora empieza?`]
+          : [`Llegamos hace ${Math.abs(delta)} minutos. ¿Qué hora era cuando llegamos?`, `El autobús salió hace ${Math.abs(delta)} minutos. ¿A qué hora salió?`];
+        const story = scenarios[Math.floor(Math.random() * scenarios.length)];
+
+        title.textContent = '4. ¿Qué hora será dentro de…?';
+        desc.textContent = story;
+
+        body.innerHTML = `
+          <div class="stage">
+            <div class="clock-card">
+              <div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">RELOJ INICIAL</div>
+              ${drawClockSVG(195, base)}
+              <div style="margin-top:8px; font-weight:800; color:var(--accent);">${fmtHM(base.h, base.m)}</div>
+            </div>
+          </div>
+          <div class="options-grid" id="mathOpts"></div>`;
+
+        const correct = fmtHM(ans.h, ans.m);
+        const set = new Set([correct]);
+        while (set.size < 4) {
+          const alt = randTime(5);
+          set.add(fmtHM(alt.h, alt.m));
+        }
+        [...set].sort(() => Math.random() - 0.5).forEach(opt => {
+          const b = document.createElement('button');
+          b.className = 'opt-btn';
+          b.textContent = opt;
+          b.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = opt === correct;
+            b.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) addPoints(15); else resetStreak();
+            showFeedback(ok, ok ? `¡Exacto! ${fmtHM(base.h, base.m)} ${delta > 0 ? '+' : ''}${delta} min = ${correct}.` : `La respuesta correcta era ${correct}.`);
+          };
+          document.getElementById('mathOpts').appendChild(b);
+        });
+      }
+
+      // 5. MAÑANA, TARDE O NOCHE (12H vs 24H)
+      if (g === 'day-night') {
+        const scenes = [
+          { icon: '🌅', label: 'Por la mañana (desayuno y cole)', h24: 8, m: 30 },
+          { icon: '🌞', label: 'A mediodía (hora de comer)', h24: 14, m: 15 },
+          { icon: '⚽', label: 'Por la tarde (entreno y parque)', h24: 18, m: 45 },
+          { icon: '🌙', label: 'Por la noche (cena y a dormir)', h24: 21, m: 30 },
+          { icon: '🎒', label: 'Por la mañana (entrada a clase)', h24: 9, m: 0 },
+          { icon: '📺', label: 'Por la noche (viendo una peli)', h24: 22, m: 15 }
+        ];
+        const sc = scenes[Math.floor(Math.random() * scenes.length)];
+        const phrase = timeToSpanish(sc.h24, sc.m, true);
+        const correct = fmtHM(sc.h24, sc.m);
+        const h12 = sc.h24 % 12 === 0 ? 12 : sc.h24 % 12;
+        const alt12or24 = sc.h24 >= 12 ? fmtHM(h12, sc.m) : fmtHM(sc.h24 + 12, sc.m);
+
+        title.textContent = '5. Mañana, Tarde o Noche (12h vs 24h)';
+        desc.textContent = 'Fíjate en el momento del día y elige el reloj digital correcto.';
+
+        body.innerHTML = `
+          <div class="stage">
+            <div class="clock-card" style="max-width:420px;">
+              <div style="font-size:3rem;">${sc.icon}</div>
+              <div style="font-weight:800; color:var(--gold); margin:6px 0;">${sc.label}</div>
+              <div style="font-size:1.15rem; font-weight:700;">"${phrase}"</div>
+            </div>
+          </div>
+          <div class="options-grid" id="dnOpts"></div>`;
+
+        const choices = new Set([correct, alt12or24]);
+        while (choices.size < 4) {
+          const r = randTime(15);
+          choices.add(fmtHM(r.h, r.m));
+        }
+        [...choices].sort(() => Math.random() - 0.5).forEach(opt => {
+          const b = document.createElement('button');
+          b.className = 'opt-btn';
+          b.textContent = opt;
+          b.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = opt === correct;
+            b.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) addPoints(12); else resetStreak();
+            showFeedback(ok, ok ? `¡Muy bien! ${phrase} en formato 24h es ${correct}.` : `Como es ${sc.label.toLowerCase()}, en digital son las ${correct}.`);
+          };
+          document.getElementById('dnOpts').appendChild(b);
+        });
+      }
+
+      // 6. DETECTIVE DEL RELOJ ROTO
+      if (g === 'detective') {
+        const real = randTime(15);
+        const offset = [10, 15, -10, -15][Math.floor(Math.random() * 4)];
+        const shownMin = (real.h * 60 + real.m + offset + 1440) % 1440;
+        const shown = { h: Math.floor(shownMin / 60), m: shownMin % 60 };
+
+        title.textContent = '6. Detective del Reloj Roto';
+        desc.textContent = `Pista: Este reloj va ${Math.abs(offset)} minutos ${offset > 0 ? 'ADELANTADO' : 'ATRASADO'}. ¿Qué hora real es?`;
+
+        body.innerHTML = `
+          <div class="stage">
+            <div class="clock-card">
+              <div style="font-size:0.8rem; color:var(--gold); font-weight:800; margin-bottom:6px;">RELOJ AVERIADO</div>
+              ${drawClockSVG(200, shown)}
+              <div style="margin-top:6px; font-weight:800;">Marca: ${fmtHM(shown.h, shown.m)}</div>
+            </div>
+          </div>
+          <div class="options-grid" id="detOpts"></div>`;
+
+        const correct = fmtHM(real.h, real.m);
+        const set = new Set([correct, fmtHM(shown.h, shown.m)]);
+        while (set.size < 4) {
+          const r = randTime(5);
+          set.add(fmtHM(r.h, r.m));
+        }
+        [...set].sort(() => Math.random() - 0.5).forEach(opt => {
+          const b = document.createElement('button');
+          b.className = 'opt-btn';
+          b.textContent = opt;
+          b.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = opt === correct;
+            b.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) addPoints(18); else resetStreak();
+            showFeedback(ok, ok ? `¡Caso resuelto, detective! La hora real es ${correct}.` : `La hora real era ${correct}.`);
+          };
+          document.getElementById('detOpts').appendChild(b);
+        });
+      }
+
+      // 7. PAREJAS
+      if (g === 'pairs') {
+        title.textContent = '7. Conecta Analógico y Digital';
+        desc.textContent = 'Pulsa un reloj analógico y luego su pareja digital correspondiente.';
+        state.pairsSelected = null;
+        state.pairsMatched = 0;
+
+        const items = [];
+        while (items.length < 4) {
+          const t = randTime(state.step, true);
+          const id = `${t.h}:${t.m}`;
+          if (!items.some(x => x.id === id)) items.push({ id, t });
+        }
+
+        const tiles = [];
+        items.forEach(it => {
+          tiles.push({ id: it.id, type: 'analog', html: drawClockSVG(105, it.t) });
+          tiles.push({ id: it.id, type: 'digital', html: `<div style="font-size:1.35rem; color:var(--accent);">${fmtHM(it.t.h, it.t.m)}</div><div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">${timeToSpanish(it.t.h, it.t.m)}</div>` });
+        });
+        tiles.sort(() => Math.random() - 0.5);
+
+        body.innerHTML = `<div class="pairs-grid" id="pairsBoard"></div>`;
+        const board = document.getElementById('pairsBoard');
+
+        tiles.forEach(tile => {
+          const el = document.createElement('button');
+          el.className = 'pair-tile';
+          el.innerHTML = tile.html;
+          el.onclick = () => {
+            if (el.classList.contains('matched')) return;
+            if (!state.pairsSelected) {
+              state.pairsSelected = { tile, el };
+              el.classList.add('selected');
+              return;
+            }
+            if (state.pairsSelected.el === el) {
+              el.classList.remove('selected');
+              state.pairsSelected = null;
+              return;
+            }
+            const prev = state.pairsSelected;
+            if (prev.tile.id === tile.id && prev.tile.type !== tile.type) {
+              prev.el.classList.remove('selected');
+              prev.el.classList.add('matched');
+              el.classList.add('matched');
+              state.pairsMatched += 1;
+              addPoints(5);
+              if (state.pairsMatched === 4) {
+                showFeedback(true, '¡Tablero completado! Has emparejado los 4 relojes.');
+              }
+            } else {
+              prev.el.classList.remove('selected');
+              resetStreak();
+            }
+            state.pairsSelected = null;
+          };
+          board.appendChild(el);
+        });
+      }
+
+      // 8. ¡PARA EL SEGUNDERO! (ENTRETENIMIENTO)
+      if (g === 'stop-second') {
+        const targetSec = Math.floor(Math.random() * 60);
+        state.stopGame.targetSec = targetSec;
+        state.stopGame.running = true;
+        state.stopGame.startTime = performance.now();
+
+        title.textContent = '8. ¡Para el Segundero! (Juego de reflejos)';
+        desc.textContent = 'La aguja roja gira sin parar. ¡Púlsalo justo cuando pase por el punto verde!';
+
+        body.innerHTML = `
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
+            <select id="stopSpeedSel">
+              <option value="1" ${state.stopGame.speed===1?'selected':''}>Velocidad: Normal (real)</option>
+              <option value="2" ${state.stopGame.speed===2?'selected':''}>Velocidad: Rápida (x2)</option>
+              <option value="3.5" ${state.stopGame.speed===3.5?'selected':''}>Velocidad: Turbo (x3.5)</option>
+            </select>
+            <button class="secondary-btn" id="blindToggleBtn">${state.stopGame.blind ? '🙈 Modo a ciegas: ON' : '👁️ Modo a ciegas: OFF'}</button>
+          </div>
+          <div class="stage">
+            <div class="clock-card">
+              <div style="font-size:0.85rem; color:var(--gold); font-weight:800; margin-bottom:6px;">OBJETIVO: SEGUNDO ${pad(targetSec)}</div>
+              <div id="stopClockHolder">${drawClockSVG(245, { h: 12, m: 0, s: 0 }, 'classic', { targetSec })}</div>
+              <div id="liveSecReadout" style="font-family:monospace; font-size:1.3rem; font-weight:800; margin-top:8px;">00.0 s</div>
+            </div>
+          </div>
+          <div style="text-align:center;">
+            <button class="stop-big-btn" id="stopNowBtn">🛑 ¡PARAR EN EL ${pad(targetSec)}!</button>
+          </div>`;
+
+        document.getElementById('stopSpeedSel').onchange = e => {
+          state.stopGame.speed = Number(e.target.value);
+        };
+        document.getElementById('blindToggleBtn').onclick = () => {
+          state.stopGame.blind = !state.stopGame.blind;
+          renderRound();
+        };
+
+        const loop = (now) => {
+          if (!state.stopGame.running) return;
+          const elapsedSec = ((now - state.stopGame.startTime) / 1000) * state.stopGame.speed;
+          const sec = elapsedSec % 60;
+          state.stopGame.currentSec = sec;
+
+          const hideHand = state.stopGame.blind && sec > 12;
+          document.getElementById('stopClockHolder').innerHTML =
+            drawClockSVG(245, { h: 12, m: 0, s: sec }, 'classic', { targetSec, hideSecondHand: hideHand });
+          document.getElementById('liveSecReadout').textContent = hideHand ? '??.? s (¡A ciegas!)' : `${sec.toFixed(1)} s`;
+
+          state.rafId = requestAnimationFrame(loop);
+        };
+        state.rafId = requestAnimationFrame(loop);
+
+        document.getElementById('stopNowBtn').onclick = () => {
+          if (!state.stopGame.running) return;
+          state.stopGame.running = false;
+          const landed = state.stopGame.currentSec;
+          document.getElementById('stopClockHolder').innerHTML =
+            drawClockSVG(245, { h: 12, m: 0, s: landed }, 'classic', { targetSec, hideSecondHand: false });
+          document.getElementById('liveSecReadout').textContent = `${landed.toFixed(2)} s`;
+
+          let diff = Math.abs(landed - targetSec);
+          if (diff > 30) diff = 60 - diff;
+
+          if (diff <= 0.45) {
+            addPoints(30);
+            speak('¡Diana perfecta!');
+            showFeedback(true, `🏆 ¡DIANA PERFECTA! Lo paraste en ${landed.toFixed(2)}s (diferencia de ${diff.toFixed(2)}s). +30 pts`);
+          } else if (diff <= 1.3) {
+            addPoints(15);
+            showFeedback(true, `👏 ¡Muy cerca! Lo paraste en ${landed.toFixed(2)}s (a ${diff.toFixed(2)}s del objetivo). +15 pts`);
+          } else {
+            resetStreak();
+            showFeedback(false, `Lo paraste en ${landed.toFixed(2)}s (objetivo: ${targetSec}s, diferencia: ${diff.toFixed(2)}s).`);
+          }
+        };
+      }
+
+      // 9. MI RELOJ EN VIVO (HORA REAL ACTUAL)
+      if (g === 'live-clock') {
+        const now = new Date();
+        const addPlus = [15, 25, 30, 40][Math.floor(Math.random() * 4)];
+        const future = new Date(now.getTime() + addPlus * 60000);
+        const futureCorrect = fmtHM(future.getHours(), future.getMinutes());
+
+        title.textContent = '9. Mi Reloj en Vivo + Reto con la Hora Real';
+        desc.textContent = 'Observa la hora exacta de ahora mismo, cómo se lee y resuelve el reto en tiempo real.';
+
+        body.innerHTML = `
+          <div class="stage">
+            <div class="clock-card" id="liveAnalogCard"></div>
+            <div class="clock-card" style="max-width:340px;">
+              <div style="font-size:0.8rem; color:var(--ok); font-weight:800;">HORA REAL DEL DISPOSITIVO</div>
+              <div class="digital-box" id="liveBigDigital" style="margin:8px 0;">--:--:--</div>
+              <div id="liveBigPhrase" style="font-weight:700; min-height:24px;"></div>
+              <button class="primary-btn" id="speakNowRealBtn" style="margin-top:12px;">🔊 Decir hora exacta ahora</button>
+            </div>
+          </div>
+          <div style="background:var(--surface-2); padding:16px; border-radius:16px; margin-top:14px;">
+            <div style="font-weight:800; color:var(--gold); margin-bottom:8px;">⏱️ Reto en vivo: Si ahora son las ${fmtHM(now.getHours(), now.getMinutes())}, ¿qué hora será dentro de ${addPlus} minutos?</div>
+            <div class="options-grid" id="liveChallengeOpts"></div>
+          </div>`;
+
+        document.getElementById('speakNowRealBtn').onclick = () => {
+          const d = new Date();
+          speak(`Ahora mismo son ${timeToSpanish(d.getHours(), d.getMinutes(), true)} y ${d.getSeconds()} segundos`);
+        };
+
+        const choices = new Set([futureCorrect]);
+        while (choices.size < 4) {
+          const r = randTime(1);
+          choices.add(fmtHM(r.h, r.m));
+        }
+        [...choices].sort(() => Math.random() - 0.5).forEach(opt => {
+          const b = document.createElement('button');
+          b.className = 'opt-btn';
+          b.textContent = opt;
+          b.onclick = () => {
+            if (state.answered) return;
+            state.answered = true;
+            const ok = opt === futureCorrect;
+            b.classList.add(ok ? 'correct' : 'wrong');
+            if (ok) addPoints(15); else resetStreak();
+            showFeedback(ok, ok ? `¡Correcto! Dentro de ${addPlus} min serán las ${futureCorrect} (${timeToSpanish(future.getHours(), future.getMinutes())}).` : `Serán las ${futureCorrect}.`);
+          };
+          document.getElementById('liveChallengeOpts').appendChild(b);
+        });
+      }
+    }
+
+    // Reloj global en tiempo real (cabecera, inicio y modo 9)
+    function updateLiveClocks() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      const digital = `${pad(h)}:${pad(m)}:${pad(s)}`;
+      const phrase = timeToSpanish(h, m, true);
+
+      document.getElementById('headerLiveClock').textContent = digital;
+      document.getElementById('heroLiveDigital').textContent = digital;
+      document.getElementById('heroLiveSpoken').textContent = `${phrase} (${s} s)`;
+
+      if (state.currentGame === 'live-clock') {
+        const analogHolder = document.getElementById('liveAnalogCard');
+        const digHolder = document.getElementById('liveBigDigital');
+        const phrHolder = document.getElementById('liveBigPhrase');
+        if (analogHolder && digHolder && phrHolder) {
+          analogHolder.innerHTML = drawClockSVG(215, { h, m, s }, 'classic');
+          digHolder.textContent = digital;
+          phrHolder.textContent = phrase;
+        }
+      }
+    }
+
+    document.getElementById('heroSpeakBtn').onclick = () => {
+      const d = new Date();
+      speak(`Ahora mismo son ${timeToSpanish(d.getHours(), d.getMinutes(), true)}`);
+    };
+
+    document.getElementById('clockSkinSelect').onchange = e => {
+      state.skin = e.target.value;
+      renderRound();
+    };
+
+    document.getElementById('difficultySelect').onchange = e => {
+      state.step = Number(e.target.value);
+      renderRound();
+    };
+
+    document.getElementById('nextRoundBtn').onclick = renderRound;
+
+    updateLiveClocks();
+    setInterval(updateLiveClocks, 1000);
+  </script>
+</body>
+</html>
