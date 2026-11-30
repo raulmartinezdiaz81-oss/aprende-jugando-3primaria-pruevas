@@ -699,236 +699,95 @@
   <script>
     (function () {
       /* =====================================================================
-         INTEGRACIÓN GLOBAL DE PUNTOS / ESTRELLAS CON LA APP PRINCIPAL
+         INTEGRACIÓN DIRECTA CON EL MARCADOR PRINCIPAL DE LA APP
          ===================================================================== */
-      const GLOBAL_SCORE_KEYS = [
-        'aprende_jugando_3primaria_v1',
-        'aprende_jugando_state',
-        'aprendeJugando3Primaria',
-        'aprende_jugando_puntos',
-        'aprende_jugando_estrellas',
-        'total_puntos',
-        'puntos_totales',
-        'estrellas_totales',
-        'stars'
-      ];
-
+      const PROFILE_KEY = 'aprende_jugando_3primaria_modular_v1';
       const SHARED_EVENT_CHANNEL = 'aprende_jugando_puntos_sync';
       let bcChannel = null;
       try {
         if ('BroadcastChannel' in window) {
           bcChannel = new BroadcastChannel(SHARED_EVENT_CHANNEL);
-          bcChannel.onmessage = function (ev) {
-            if (ev && ev.data && ev.data.type === 'SCORE_UPDATED') {
-              readSharedScore();
-              updateHUD();
-            }
-          };
         }
       } catch (e) {}
 
-      function extractNumericScore(val) {
+      function extractNumber(val) {
         if (typeof val === 'number' && !isNaN(val)) return val;
         if (typeof val === 'string' && val.trim() !== '' && !isNaN(Number(val))) return Number(val);
         return null;
       }
 
-      function findScoreInObject(obj) {
-        if (!obj || typeof obj !== 'object') return null;
-        const candidates = [
-          obj.totalPoints, obj.totalStars, obj.stars, obj.points, obj.puntos,
-          obj.estrellas, obj.score, obj.totalScore
-        ];
-        for (let i = 0; i < candidates.length; i++) {
-          const n = extractNumericScore(candidates[i]);
-          if (n !== null) return n;
-        }
-        if (obj.user && typeof obj.user === 'object') {
-          const nested = findScoreInObject(obj.user);
-          if (nested !== null) return nested;
-        }
-        if (obj.profile && typeof obj.profile === 'object') {
-          const nestedProfile = findScoreInObject(obj.profile);
-          if (nestedProfile !== null) return nestedProfile;
-        }
-        return null;
-      }
-
-      function readSharedScore() {
-        let foundScore = null;
+      function readMainAppScore() {
+        try {
+          const raw = localStorage.getItem(PROFILE_KEY);
+          if (raw) {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') {
+              if (obj.avatar && $('header-avatar')) $('header-avatar').textContent = obj.avatar;
+              if (obj.name && $('header-subtag')) {
+                $('header-subtag').textContent = '3º de Primaria · Alumno/a: ' + obj.name;
+              }
+              const pts = extractNumber(obj.points);
+              if (pts !== null) return pts;
+            }
+          }
+        } catch (e) {}
 
         try {
           if (window.parent && window.parent !== window && typeof window.parent.getGlobalPoints === 'function') {
-            const pScore = extractNumericScore(window.parent.getGlobalPoints());
-            if (pScore !== null) foundScore = pScore;
+            const s = extractNumber(window.parent.getGlobalPoints());
+            if (s !== null) return s;
           }
         } catch (e) {}
 
-        for (let i = 0; i < GLOBAL_SCORE_KEYS.length; i++) {
-          const key = GLOBAL_SCORE_KEYS[i];
-          try {
-            const raw = localStorage.getItem(key);
-            if (raw === null) continue;
-            const directNum = extractNumericScore(raw);
-            if (directNum !== null) {
-              if (foundScore === null || directNum > foundScore) foundScore = directNum;
-              continue;
-            }
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              if (parsed.avatar && $('header-avatar')) $('header-avatar').textContent = parsed.avatar;
-              if (parsed.name && $('header-subtag')) {
-                $('header-subtag').textContent = '3º de Primaria · Alumno/a: ' + parsed.name;
-              } else if (parsed.user && parsed.user.name && $('header-subtag')) {
-                $('header-subtag').textContent = '3º de Primaria · Alumno/a: ' + parsed.user.name;
-              }
-              const objScore = findScoreInObject(parsed);
-              if (objScore !== null && (foundScore === null || objScore > foundScore)) {
-                foundScore = objScore;
-              }
-            }
-          } catch (e) {}
-        }
-
-        try {
-          for (let k = 0; k < localStorage.length; k++) {
-            const lsKey = localStorage.key(k);
-            if (!lsKey || GLOBAL_SCORE_KEYS.indexOf(lsKey) !== -1) continue;
-            const lower = lsKey.toLowerCase();
-            if (
-              lower.indexOf('punto') !== -1 ||
-              lower.indexOf('estrella') !== -1 ||
-              lower.indexOf('star') !== -1 ||
-              lower.indexOf('score') !== -1 ||
-              lower.indexOf('aprende') !== -1
-            ) {
-              const raw = localStorage.getItem(lsKey);
-              const num = extractNumericScore(raw);
-              if (num !== null && (foundScore === null || num > foundScore)) {
-                foundScore = num;
-              } else if (raw) {
-                try {
-                  const p = JSON.parse(raw);
-                  const s = findScoreInObject(p);
-                  if (s !== null && (foundScore === null || s > foundScore)) foundScore = s;
-                } catch (err) {}
-              }
-            }
-          }
-        } catch (e) {}
-
-        if (foundScore !== null) {
-          state.score = foundScore;
-        }
+        return 0;
       }
 
-      function writeScoreIntoObject(obj, newTotal, addedPts) {
-        if (!obj || typeof obj !== 'object') return false;
-        let touched = false;
-        if (typeof obj.totalPoints === 'number') { obj.totalPoints = newTotal; touched = true; }
-        if (typeof obj.totalStars === 'number') { obj.totalStars = newTotal; touched = true; }
-        if (typeof obj.stars === 'number') { obj.stars = newTotal; touched = true; }
-        if (typeof obj.points === 'number') { obj.points = newTotal; touched = true; }
-        if (typeof obj.puntos === 'number') { obj.puntos = newTotal; touched = true; }
-        if (typeof obj.estrellas === 'number') { obj.estrellas = newTotal; touched = true; }
-        if (typeof obj.score === 'number') { obj.score = newTotal; touched = true; }
-
-        if (obj.subjectPoints && typeof obj.subjectPoints === 'object') {
-          obj.subjectPoints.mates = (obj.subjectPoints.mates || 0) + addedPts;
-          obj.subjectPoints.horas = (obj.subjectPoints.horas || 0) + addedPts;
-          touched = true;
-        }
-        if (obj.subjects && typeof obj.subjects === 'object') {
-          if (typeof obj.subjects.mates === 'number') obj.subjects.mates += addedPts;
-          if (typeof obj.subjects['las-horas'] === 'number') obj.subjects['las-horas'] += addedPts;
-          touched = true;
-        }
-        return touched;
-      }
-
-      function addPointsToSharedStorage(pts) {
-        readSharedScore();
-        const nextTotal = state.score + pts;
-        state.score = nextTotal;
-
-        let wroteAnyObject = false;
-
-        for (let i = 0; i < GLOBAL_SCORE_KEYS.length; i++) {
-          const key = GLOBAL_SCORE_KEYS[i];
-          try {
-            const raw = localStorage.getItem(key);
-            if (raw === null) continue;
-            if (extractNumericScore(raw) !== null) {
-              localStorage.setItem(key, String(nextTotal));
-              wroteAnyObject = true;
-              continue;
-            }
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              const ok = writeScoreIntoObject(parsed, nextTotal, pts);
-              if (ok) {
-                localStorage.setItem(key, JSON.stringify(parsed));
-                wroteAnyObject = true;
-              }
-            }
-          } catch (e) {}
-        }
+      function addPointsToMainApp(pts) {
+        let updatedTotal = readMainAppScore() + pts;
 
         try {
-          for (let k = 0; k < localStorage.length; k++) {
-            const lsKey = localStorage.key(k);
-            if (!lsKey || GLOBAL_SCORE_KEYS.indexOf(lsKey) !== -1) continue;
-            const lower = lsKey.toLowerCase();
-            if (
-              lower.indexOf('punto') !== -1 ||
-              lower.indexOf('estrella') !== -1 ||
-              lower.indexOf('star') !== -1 ||
-              lower.indexOf('score') !== -1
-            ) {
-              const raw = localStorage.getItem(lsKey);
-              if (extractNumericScore(raw) !== null) {
-                localStorage.setItem(lsKey, String(nextTotal));
-                wroteAnyObject = true;
-              } else if (raw) {
-                try {
-                  const p = JSON.parse(raw);
-                  if (writeScoreIntoObject(p, nextTotal, pts)) {
-                    localStorage.setItem(lsKey, JSON.stringify(p));
-                    wroteAnyObject = true;
-                  }
-                } catch (err) {}
-              }
-            }
-          }
+          const raw = localStorage.getItem(PROFILE_KEY);
+          const obj = raw ? JSON.parse(raw) : {
+            initialized: true,
+            name: 'Campeón',
+            avatar: '🦁',
+            points: 0,
+            level: 1,
+            dailyCount: 0,
+            lastDailyDate: '',
+            subjectPoints: {}
+          };
+          obj.points = (typeof obj.points === 'number' ? obj.points : 0) + pts;
+          obj.subjectPoints = obj.subjectPoints || {};
+          obj.subjectPoints.mates = (typeof obj.subjectPoints.mates === 'number' ? obj.subjectPoints.mates : 0) + pts;
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(obj));
+          updatedTotal = obj.points;
         } catch (e) {}
 
-        if (!wroteAnyObject) {
-          try {
-            const existingRaw = localStorage.getItem('aprende_jugando_3primaria_v1');
-            const baseObj = existingRaw ? JSON.parse(existingRaw) : {};
-            baseObj.totalPoints = nextTotal;
-            baseObj.points = nextTotal;
-            baseObj.stars = nextTotal;
-            baseObj.subjectPoints = baseObj.subjectPoints || {};
-            baseObj.subjectPoints.mates = (baseObj.subjectPoints.mates || 0) + pts;
-            localStorage.setItem('aprende_jugando_3primaria_v1', JSON.stringify(baseObj));
-          } catch (e) {}
-        }
-
-        try {
-          if (bcChannel) {
-            bcChannel.postMessage({ type: 'SCORE_UPDATED', total: nextTotal, added: pts });
-          }
-          if (window.parent && window.parent !== window && typeof window.parent.onChildPointsAdded === 'function') {
-            window.parent.onChildPointsAdded(pts, nextTotal);
-          }
-        } catch (e) {}
-      }
-
-      window.addEventListener('storage', function () {
-        readSharedScore();
+        state.score = updatedTotal;
         updateHUD();
+
+        try {
+          if (window.parent && window.parent !== window && typeof window.parent.addGlobalPoints === 'function') {
+            window.parent.addGlobalPoints(pts);
+          }
+          if (bcChannel) {
+            bcChannel.postMessage({ type: 'SCORE_UPDATED', added: pts, total: updatedTotal });
+          }
+        } catch (e) {}
+      }
+
+      function syncScoreWithMainApp() {
+        state.score = readMainAppScore();
+        updateHUD();
+      }
+
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key === PROFILE_KEY || e.key === null) {
+          syncScoreWithMainApp();
+        }
       });
+      window.addEventListener('focus', syncScoreWithMainApp);
 
       /* =====================================================================
          ESTADO GLOBAL DEL MÓDULO LAS HORAS
@@ -1509,7 +1368,7 @@
         $('btn-next').style.display = 'flex';
 
         if (isCorrect) {
-          addPointsToSharedStorage(15);
+          addPointsToMainApp(15);
           state.streak += 1;
           if (clickedBtn) {
             clickedBtn.style.backgroundColor = '#bbf7d0';
@@ -1613,7 +1472,7 @@
               if (state.pairs.matchedCount === 4) {
                 stopAllBackgroundTimers();
                 const bonus = 20 + state.pairs.timeLeft;
-                addPointsToSharedStorage(bonus);
+                addPointsToMainApp(bonus);
                 state.streak += 1;
                 updateHUD();
                 const box = $('feedback-box');
@@ -1729,7 +1588,7 @@
         $('btn-stop-action').disabled = true;
 
         if (diff <= 0.25) {
-          addPointsToSharedStorage(50);
+          addPointsToMainApp(50);
           state.streak += 1;
           card.style.background = '#dcfce7';
           card.style.borderColor = '#16a34a';
@@ -1738,7 +1597,7 @@
           $('stop-result-detail').textContent = 'Lo paraste en ' + stopped.toFixed(2) + 's (objetivo: ' + target + 's). ¡Reflejos de oro!';
           speakSpanish('¡Clavado! Increíble');
         } else if (diff <= 1.0) {
-          addPointsToSharedStorage(25);
+          addPointsToMainApp(25);
           state.streak += 1;
           card.style.background = '#e0f2fe';
           card.style.borderColor = '#0284c7';
@@ -1747,7 +1606,7 @@
           $('stop-result-detail').textContent = 'Lo paraste en ' + stopped.toFixed(2) + 's (diferencia de solo ' + diff.toFixed(2) + ' segundos).';
           speakSpanish('¡Muy cerca!');
         } else if (diff <= 2.5) {
-          addPointsToSharedStorage(10);
+          addPointsToMainApp(10);
           card.style.background = '#fef3c7';
           card.style.borderColor = '#d97706';
           card.style.color = '#78350f';
@@ -1844,7 +1703,7 @@
             const fb = $('live-quiz-feedback');
             fb.classList.remove('hidden-el');
             if (optStr === state.liveQuizAnswer) {
-              addPointsToSharedStorage(15);
+              addPointsToMainApp(15);
               state.streak += 1;
               updateHUD();
               btn.style.backgroundColor = '#bbf7d0';
@@ -1990,7 +1849,7 @@
       $('btn-live-new-quiz').addEventListener('click', generateLiveClockQuiz);
 
       // Inicialización
-      readSharedScore();
+      syncScoreWithMainApp();
       updateHUD();
       updateLiveClockUI();
       state.liveIntervalId = setInterval(updateLiveClockUI, 1000);
