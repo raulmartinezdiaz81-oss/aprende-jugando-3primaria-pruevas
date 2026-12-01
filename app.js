@@ -2,7 +2,7 @@
    MOTOR CENTRAL DE LA APLICACIÓN (app.js)
    - Conecta automáticamente todos los archivos de la carpeta asignaturas/
    - Conecta el catálogo de vídeos educativos (window.ASIGNATURAS_VIDEOS) y juegos
-   - Gestiona puntos, medallas, tablas, modos de repaso (Ocultar/Ver) y modales.
+   - Gestiona puntos, medallas, tablas (1-20 + Pitagórica), modos de repaso y modales.
    ========================================================================= */
 document.addEventListener('DOMContentLoaded', function () {
   const STORAGE_KEY = 'aprende_jugando_3primaria_modular_v1';
@@ -32,53 +32,53 @@ document.addEventListener('DOMContentLoaded', function () {
   ];
 
   function getQuestionForSubject(subjId) {
-  const mod = MODULES[subjId];
-  if (!mod) return null;
+    const mod = MODULES[subjId];
+    if (!mod) return null;
 
-  if (typeof mod.generateQuestion === 'function') {
-    const qObj = mod.generateQuestion(state);
+    if (typeof mod.generateQuestion === 'function') {
+      const qObj = mod.generateQuestion(state);
+      if (
+        qObj &&
+        state.playMode === 'subject' &&
+        state.currentSubject === subjId &&
+        state.selectedTopic &&
+        state.selectedTopic !== 'TODOS' &&
+        qObj.topic &&
+        qObj.topic !== state.selectedTopic
+      ) {
+        return null;
+      }
+      return qObj;
+    }
+
+    let list = mod.questions || [];
     if (
-      qObj &&
       state.playMode === 'subject' &&
       state.currentSubject === subjId &&
       state.selectedTopic &&
-      state.selectedTopic !== 'TODOS' &&
-      qObj.topic &&
-      qObj.topic !== state.selectedTopic
+      state.selectedTopic !== 'TODOS'
     ) {
-      return null;
+      const filtered = list.filter(function (item) {
+        return item.t === state.selectedTopic;
+      });
+      if (filtered.length > 0) list = filtered;
     }
-    return qObj;
-  }
 
-  let list = mod.questions || [];
-  if (
-    state.playMode === 'subject' &&
-    state.currentSubject === subjId &&
-    state.selectedTopic &&
-    state.selectedTopic !== 'TODOS'
-  ) {
-    const filtered = list.filter(function (item) {
-      return item.t === state.selectedTopic;
-    });
-    if (filtered.length > 0) list = filtered;
+    if (!list.length) return null;
+    const { pick, shuffle } = window.APP_UTILS;
+    const item = pick(list);
+    const correctText = item.o[item.a];
+    const shuffledOpts = shuffle(item.o);
+    return {
+      subject: subjId,
+      type: 'choice',
+      topic: item.t,
+      q: item.q,
+      options: shuffledOpts,
+      answer: shuffledOpts.indexOf(correctText),
+      explanation: item.e
+    };
   }
-
-  if (!list.length) return null;
-  const { pick, shuffle } = window.APP_UTILS;
-  const item = pick(list);
-  const correctText = item.o[item.a];
-  const shuffledOpts = shuffle(item.o);
-  return {
-    subject: subjId,
-    type: 'choice',
-    topic: item.t,
-    q: item.q,
-    options: shuffledOpts,
-    answer: shuffledOpts.indexOf(correctText),
-    explanation: item.e
-  };
-}
 
   /* =======================================================================
      ESTADO PERSISTENTE Y PERFIL
@@ -111,7 +111,8 @@ document.addEventListener('DOMContentLoaded', function () {
     currentSubject: 'mates',
     matesMode: 'suma',
     selectedMatesTable: 'all',
-    valenciaMode: 'mixto', selectedTopic: 'TODOS',
+    valenciaMode: 'mixto',
+    selectedTopic: 'TODOS',
     valenciaViewType: 'quiz',
     studySubjectId: 'valencia',
     valenciaStudyCat: 'dias',
@@ -128,7 +129,10 @@ document.addEventListener('DOMContentLoaded', function () {
     isReviewingMistakes: false,
     answered: false,
     numericInput: '',
+    viewTableTab: '1-10',
     viewTableNum: 2,
+    pitagoricaSize: 10,
+    pitagoricaSelected: null,
     hideTableResults: false,
     revealedCells: {},
     tempAvatar: '🦁'
@@ -394,7 +398,62 @@ document.addEventListener('DOMContentLoaded', function () {
     renderSubjectStudyView();
   }
 
+  function ensureTopicSelectorBar(mod) {
+    const playView = document.getElementById('view-play');
+    if (!playView) return;
+    let bar = document.getElementById('dynamic-topic-selector-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'dynamic-topic-selector-bar';
+      bar.className = 'topic-selector-bar';
+      bar.style.display = 'none';
+      bar.style.flexWrap = 'wrap';
+      bar.style.gap = '6px';
+      bar.style.marginBottom = '10px';
+      const qCard = document.getElementById('play-quiz-card');
+      const qBox = qCard ? qCard.querySelector('.question-box') : null;
+      if (qBox && qBox.parentNode) {
+        qBox.parentNode.insertBefore(bar, qBox);
+      }
+    }
+
+    if (state.playMode !== 'subject' || !mod || mod.id === 'mates' || mod.id === 'valencia') {
+      bar.style.display = 'none';
+      return;
+    }
+
+    const topics = Array.isArray(mod.topics) && mod.topics.length
+      ? mod.topics
+      : Array.from(new Set((mod.questions || []).map(function (q) { return q.t; }).filter(Boolean)));
+
+    if (!topics.length) {
+      bar.style.display = 'none';
+      return;
+    }
+
+    bar.style.display = 'flex';
+    const options = [{ value: 'TODOS', label: '🎲 Todos los temas' }].concat(
+      topics.map(function (t) { return { value: t, label: '📌 ' + t }; })
+    );
+
+    bar.innerHTML = '';
+    options.forEach(function (opt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pill-btn' + (state.selectedTopic === opt.value ? ' active' : '');
+      btn.textContent = opt.label;
+      btn.addEventListener('click', function () {
+        state.selectedTopic = opt.value;
+        startRound('subject', mod.id);
+      });
+      bar.appendChild(btn);
+    });
+  }
+
   function startRound(mode, subjectId) {
+    if (state.currentSubject !== (subjectId || 'mates')) {
+      state.selectedTopic = 'TODOS';
+    }
     state.playMode = mode;
     state.currentSubject = subjectId || 'mates';
     state.valenciaViewType = 'quiz';
@@ -435,14 +494,18 @@ document.addEventListener('DOMContentLoaded', function () {
       genBar.style.display = 'none';
     }
 
+    ensureTopicSelectorBar(mode === 'subject' ? mod : null);
+
     const list = [];
     const allSubjIds = SUBJECTS.map(function (s) { return s.id; });
     for (let i = 0; i < 10; i++) {
       if (mode === 'subject') {
-        list.push(getQuestionForSubject(state.currentSubject));
+        const qItem = getQuestionForSubject(state.currentSubject);
+        if (qItem) list.push(qItem);
       } else {
         const pickSubj = allSubjIds[i % allSubjIds.length];
-        list.push(getQuestionForSubject(pickSubj));
+        const qItem = getQuestionForSubject(pickSubj);
+        if (qItem) list.push(qItem);
       }
     }
     state.questions = mode === 'subject' ? list : window.APP_UTILS.shuffle(list);
@@ -468,6 +531,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('subject-study-toolbar').style.display = 'none';
     document.getElementById('valencia-study-card').style.display = 'none';
     document.getElementById('play-quiz-card').style.display = 'flex';
+    ensureTopicSelectorBar(null);
     document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
     document.getElementById('view-play').classList.add('active');
     renderCurrentQuestion();
@@ -483,6 +547,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderCurrentQuestion() {
     const total = state.questions.length;
     const q = state.questions[state.qIndex];
+    if (!q) return;
     state.answered = false;
     state.numericInput = '';
 
@@ -679,7 +744,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   /* =======================================================================
-     RENDERIZADO DE ASIGNATURAS, REPASO OCULTAR/VER, TABLAS Y PUNTOS
+     RENDERIZADO DE ASIGNATURAS, REPASO OCULTAR/VER, TABLAS (1-20) Y PUNTOS
      ======================================================================= */
   function renderSubjectsGrid() {
     const grid = document.getElementById('subjects-grid');
@@ -717,7 +782,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const pills = document.getElementById('mates-table-pills');
     let html = '<button type="button" class="pill-btn active" data-t="all">Todas</button>';
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 20; i++) {
       html += '<button type="button" class="pill-btn" data-t="' + i + '">' + i + '</button>';
     }
     pills.innerHTML = html;
@@ -878,10 +943,94 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  function renderPitagoricaTable() {
+    const table = document.getElementById('pitagorica-table');
+    const readout = document.getElementById('pitagorica-readout');
+    if (!table) return;
+
+    const max = state.pitagoricaSize || 10;
+    const sel = state.pitagoricaSelected;
+
+    let html = '<thead><tr><th style="padding:6px;background:#312e81;color:#fff;border:1px solid #cbd5e1;">×</th>';
+    for (let c = 1; c <= max; c++) {
+      const isCol = sel && sel.c === c;
+      html += '<th style="padding:6px;background:' + (isCol ? '#4f46e5' : '#e0e7ff') + ';color:' + (isCol ? '#fff' : '#1e1b4b') + ';border:1px solid #cbd5e1;">' + c + '</th>';
+    }
+    html += '</tr></thead><tbody>';
+
+    for (let r = 1; r <= max; r++) {
+      const isRow = sel && sel.r === r;
+      html += '<tr><th style="padding:6px;background:' + (isRow ? '#4f46e5' : '#e0e7ff') + ';color:' + (isRow ? '#fff' : '#1e1b4b') + ';border:1px solid #cbd5e1;">' + r + '</th>';
+      for (let c = 1; c <= max; c++) {
+        const val = r * c;
+        const isExact = sel && sel.r === r && sel.c === c;
+        const isCross = sel && (sel.r === r || sel.c === c);
+        let bg = '#ffffff';
+        let color = '#0f172a';
+        if (isExact) {
+          bg = '#16a34a';
+          color = '#ffffff';
+        } else if (isCross) {
+          bg = '#fef08a';
+          color = '#713f12';
+        } else if (r === c) {
+          bg = '#f1f5f9';
+        }
+        html += '<td data-pr="' + r + '" data-pc="' + c + '" style="padding:6px 4px;cursor:pointer;background:' + bg + ';color:' + color + ';border:1px solid #e2e8f0;">' + val + '</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody>';
+    table.innerHTML = html;
+
+    if (sel && readout) {
+      readout.textContent = '✨ ' + sel.r + ' × ' + sel.c + ' = ' + (sel.r * sel.c);
+    }
+
+    table.querySelectorAll('td[data-pr]').forEach(function (cell) {
+      cell.addEventListener('click', function () {
+        state.pitagoricaSelected = {
+          r: parseInt(cell.getAttribute('data-pr'), 10),
+          c: parseInt(cell.getAttribute('data-pc'), 10)
+        };
+        renderPitagoricaTable();
+      });
+    });
+  }
+
   function renderTablesView() {
+    document.querySelectorAll('#tables-mode-tabs .mode-btn[data-tview]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tview') === state.viewTableTab);
+    });
+
+    const singlePanel = document.getElementById('tables-single-panel');
+    const pitPanel = document.getElementById('tables-pitagorica-panel');
+    const practiceBtn = document.getElementById('btn-practice-selected-table');
+
+    if (state.viewTableTab === 'pitagorica') {
+      if (singlePanel) singlePanel.style.display = 'none';
+      if (pitPanel) pitPanel.style.display = 'flex';
+      if (practiceBtn) practiceBtn.style.display = 'none';
+      document.querySelectorAll('#tables-pitagorica-panel .pill-btn[data-psize]').forEach(function (p) {
+        p.classList.toggle('active', parseInt(p.getAttribute('data-psize'), 10) === state.pitagoricaSize);
+      });
+      renderPitagoricaTable();
+      return;
+    }
+
+    if (singlePanel) singlePanel.style.display = 'flex';
+    if (pitPanel) pitPanel.style.display = 'none';
+    if (practiceBtn) practiceBtn.style.display = 'inline-flex';
+
+    const startNum = state.viewTableTab === '11-20' ? 11 : 1;
+    const endNum = state.viewTableTab === '11-20' ? 20 : 10;
+    if (state.viewTableNum < startNum || state.viewTableNum > endNum) {
+      state.viewTableNum = startNum;
+    }
+
     const grid = document.getElementById('tables-num-grid');
     let html = '';
-    for (let n = 1; n <= 10; n++) {
+    for (let n = startNum; n <= endNum; n++) {
       html += '<button type="button" class="table-num-btn' + (state.viewTableNum === n ? ' active' : '') + '" data-num="' + n + '">' + n + '</button>';
     }
     grid.innerHTML = html;
@@ -1103,6 +1252,22 @@ document.addEventListener('DOMContentLoaded', function () {
       switchTab('home');
     });
 
+    document.querySelectorAll('#tables-mode-tabs .mode-btn[data-tview]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.viewTableTab = btn.getAttribute('data-tview');
+        state.revealedCells = {};
+        renderTablesView();
+      });
+    });
+
+    document.querySelectorAll('#tables-pitagorica-panel .pill-btn[data-psize]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.pitagoricaSize = parseInt(btn.getAttribute('data-psize'), 10);
+        state.pitagoricaSelected = null;
+        renderTablesView();
+      });
+    });
+
     document.getElementById('btn-toggle-hide-tables').addEventListener('click', function () {
       state.hideTableResults = !state.hideTableResults;
       state.revealedCells = {};
@@ -1247,6 +1412,7 @@ document.addEventListener('DOMContentLoaded', function () {
   bindEvents();
   openWelcomeIfNeeded();
 });
+
 /* =========================================================================
    MÓDULO DE 10 JUEGOS EDUCATIVOS (CONECTADO CON #view-games Y #header-points)
    ========================================================================= */
@@ -1787,62 +1953,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
           setMsg('La frase correcta es: "' + target + '"', false);
         }
-      
-  function ensureTopicSelectorBar(mod) {
-    const playView = document.getElementById('view-play');
-    if (!playView) return;
-    let bar = document.getElementById('dynamic-topic-selector-bar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'dynamic-topic-selector-bar';
-      bar.className = 'topic-selector-bar';
-      const qBox = playView.querySelector('.question-box') || playView.firstElementChild;
-      if (qBox && qBox.parentNode) {
-        qBox.parentNode.insertBefore(bar, qBox);
-      } else {
-        playView.prepend(bar);
-      }
-    }
-
-    if (state.playMode !== 'subject' || !mod) {
-      bar.style.display = 'none';
-      return;
-    }
-
-    const topics = Array.isArray(mod.topics) && mod.topics.length
-      ? mod.topics
-      : Array.from(new Set((mod.questions || []).map(function (q) { return q.t; }).filter(Boolean)));
-
-    if (!topics.length) {
-      bar.style.display = 'none';
-      return;
-    }
-
-    bar.style.display = 'flex';
-    const options = [{ value: 'TODOS', label: '🎲 Aleatorio (todos los temas)' }].concat(
-      topics.map(function (t) { return { value: t, label: '📌 ' + t }; })
-    );
-
-    bar.innerHTML = '';
-    options.forEach(function (opt) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'topic-chip' + (state.selectedTopic === opt.value ? ' active' : '');
-      btn.textContent = opt.label;
-      btn.addEventListener('click', function () {
-        state.selectedTopic = opt.value;
-        ensureTopicSelectorBar(mod);
-        if (typeof startSubjectSession === 'function') {
-          startSubjectSession(mod.id);
-        } else if (typeof renderQuestion === 'function') {
-          renderQuestion();
-        }
       });
-      bar.appendChild(btn);
-    });
-  }
-
-});
       return;
     }
 
