@@ -2,7 +2,7 @@
    MOTOR CENTRAL DE LA APLICACIÓN (app.js)
    - Conecta automáticamente todos los archivos de la carpeta asignaturas/
    - Conecta el catálogo de vídeos educativos (window.ASIGNATURAS_VIDEOS) y juegos
-   - Gestiona puntos, medallas, tablas (1-20 + Pitagórica), modos de repaso y modales.
+   - Gestiona puntos, medallas, tablas (0-20 + Pitagórica + Voz), modos de repaso y modales.
    ========================================================================= */
 document.addEventListener('DOMContentLoaded', function () {
   const STORAGE_KEY = 'aprende_jugando_3primaria_modular_v1';
@@ -80,9 +80,6 @@ document.addEventListener('DOMContentLoaded', function () {
     };
   }
 
-  /* =======================================================================
-     ESTADO PERSISTENTE Y PERFIL
-     ======================================================================= */
   function getTodayKey() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -135,6 +132,9 @@ document.addEventListener('DOMContentLoaded', function () {
     pitagoricaSelected: null,
     hideTableResults: false,
     revealedCells: {},
+    soundEnabled: true,
+    speakingRowIndex: null,
+    isSpeakingSequence: false,
     tempAvatar: '🦁'
   };
 
@@ -155,9 +155,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function saveProfile() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    } catch (err) {
-      // Ignorar si está restringido
-    }
+    } catch (err) {}
     updateHeaderUI();
   }
 
@@ -182,9 +180,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('adventure-level-pill').textContent = 'Nivel ' + profile.level;
   }
 
-  /* =======================================================================
-     VÍDEOS EDUCATIVOS (APARTADOS POR ASIGNATURA)
-     ======================================================================= */
   function getVideoSections() {
     const raw = window.ASIGNATURAS_VIDEOS || window.VIDEOS_EDUCATIVOS;
     if (!raw) return [];
@@ -340,9 +335,6 @@ document.addEventListener('DOMContentLoaded', function () {
     showToast('🎮 Cargando zona de juegos...');
   }
 
-  /* =======================================================================
-     NAVEGACIÓN Y MODOS DE REPASO (OCULTAR / VER EN CUALQUIER ASIGNATURA)
-     ======================================================================= */
   function switchTab(tabName) {
     state.activeTab = tabName;
     document.querySelectorAll('.nav-btn').forEach(function (btn) {
@@ -366,6 +358,9 @@ document.addEventListener('DOMContentLoaded', function () {
       document.getElementById('view-points').classList.add('active');
     } else if (tabName === 'videos') {
       openEducationalVideos();
+    }
+    if (tabName !== 'tables') {
+      stopTablesSpeech(false);
     }
   }
 
@@ -743,9 +738,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('view-summary').classList.add('active');
   }
 
-  /* =======================================================================
-     RENDERIZADO DE ASIGNATURAS, REPASO OCULTAR/VER, TABLAS (1-20) Y PUNTOS
-     ======================================================================= */
   function renderSubjectsGrid() {
     const grid = document.getElementById('subjects-grid');
     grid.innerHTML = SUBJECTS.map(function (s) {
@@ -782,7 +774,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const pills = document.getElementById('mates-table-pills');
     let html = '<button type="button" class="pill-btn active" data-t="all">Todas</button>';
-    for (let i = 1; i <= 20; i++) {
+    for (let i = 0; i <= 20; i++) {
       html += '<button type="button" class="pill-btn" data-t="' + i + '">' + i + '</button>';
     }
     pills.innerHTML = html;
@@ -998,7 +990,172 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  let speechJobToken = 0;
+
+  function setSpeechStatus(msg) {
+    const el = document.getElementById('tables-speech-status');
+    if (el) el.textContent = msg;
+  }
+
+  function updateSoundButtonUI() {
+    const btn = document.getElementById('btn-toggle-tables-sound');
+    if (!btn) return;
+    if (state.soundEnabled) {
+      btn.textContent = '🔊 Voz: ON';
+      btn.classList.add('active-green');
+    } else {
+      btn.textContent = '🔇 Voz: OFF';
+      btn.classList.remove('active-green');
+    }
+  }
+
+  function stopTablesSpeech(updateLabel) {
+    speechJobToken++;
+    state.isSpeakingSequence = false;
+    state.speakingRowIndex = null;
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (e) {}
+    if (updateLabel !== false) {
+      setSpeechStatus(state.soundEnabled ? 'Lectura detenida' : 'Sonido desactivado');
+    }
+  }
+
+  function pickSpanishVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    return voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf('es-es') === 0; }) ||
+      voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf('es') === 0; }) ||
+      null;
+  }
+
+  function speakSpanishText(text, options) {
+    const opts = options || {};
+    const token = typeof opts.token === 'number' ? opts.token : speechJobToken;
+
+    return new Promise(function (resolve) {
+      if (!opts.force && !state.soundEnabled) {
+        resolve(false);
+        return;
+      }
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        setSpeechStatus('Este navegador no soporta voz');
+        resolve(false);
+        return;
+      }
+      if (token !== speechJobToken) {
+        resolve(false);
+        return;
+      }
+
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'es-ES';
+      utter.rate = typeof opts.rate === 'number' ? opts.rate : 0.96;
+      utter.pitch = 1.05;
+      const esVoice = pickSpanishVoice();
+      if (esVoice) utter.voice = esVoice;
+
+      let finished = false;
+      const done = function (played) {
+        if (finished) return;
+        finished = true;
+        resolve(played);
+      };
+
+      utter.onend = function () { done(true); };
+      utter.onerror = function () { done(false); };
+
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        done(false);
+      }
+    });
+  }
+
+  function waitPause(ms, token) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        resolve(token === speechJobToken);
+      }, ms);
+    });
+  }
+
+  function formatRowSpeech(tableNum, factor, isHidden) {
+    const prod = tableNum * factor;
+    if (isHidden) {
+      return tableNum + ' por ' + factor + ', ¿cuánto es?';
+    }
+    return tableNum + ' por ' + factor + ' igual a ' + prod;
+  }
+
+  async function readSingleTableAloud(tableNum, token) {
+    const activeToken = typeof token === 'number' ? token : speechJobToken;
+    state.viewTableNum = tableNum;
+    if (tableNum === 0 && state.viewTableTab === '11-20') {
+      state.viewTableTab = '1-10';
+    }
+    state.speakingRowIndex = null;
+    renderTablesView();
+    setSpeechStatus('Leyendo la tabla del ' + tableNum + '...');
+
+    const introOk = await speakSpanishText('La tabla del ' + tableNum, { token: activeToken, force: true });
+    if (!introOk || activeToken !== speechJobToken) return false;
+
+    const paused = await waitPause(260, activeToken);
+    if (!paused || activeToken !== speechJobToken) return false;
+
+    for (let i = 0; i <= 10; i++) {
+      if (activeToken !== speechJobToken) return false;
+      state.speakingRowIndex = i;
+      renderTablesView();
+      const isHidden = state.hideTableResults && !state.revealedCells[i];
+      const phrase = formatRowSpeech(tableNum, i, isHidden);
+      const ok = await speakSpanishText(phrase, { token: activeToken, force: true });
+      if (!ok || activeToken !== speechJobToken) return false;
+      const gap = await waitPause(180, activeToken);
+      if (!gap || activeToken !== speechJobToken) return false;
+    }
+
+    state.speakingRowIndex = null;
+    renderTablesView();
+    return true;
+  }
+
+  async function playTablesZeroToTwelveSequence() {
+    stopTablesSpeech(false);
+    const token = ++speechJobToken;
+    state.isSpeakingSequence = true;
+    state.viewTableTab = '1-10';
+    setSpeechStatus('Recorriendo tablas del 0 al 12...');
+
+    for (let n = 0; n <= 12; n++) {
+      if (token !== speechJobToken) break;
+      const doneTable = await readSingleTableAloud(n, token);
+      if (!doneTable || token !== speechJobToken) break;
+      if (n < 12) {
+        const between = await waitPause(420, token);
+        if (!between || token !== speechJobToken) break;
+      }
+    }
+
+    if (token === speechJobToken) {
+      state.isSpeakingSequence = false;
+      state.speakingRowIndex = null;
+      renderTablesView();
+      setSpeechStatus('Repaso del 0 al 12 completado');
+    }
+  }
+
   function renderTablesView() {
+    updateSoundButtonUI();
+
     document.querySelectorAll('#tables-mode-tabs .mode-btn[data-tview]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tview') === state.viewTableTab);
     });
@@ -1022,7 +1179,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (pitPanel) pitPanel.style.display = 'none';
     if (practiceBtn) practiceBtn.style.display = 'inline-flex';
 
-    const startNum = state.viewTableTab === '11-20' ? 11 : 1;
+    const startNum = state.viewTableTab === '11-20' ? 11 : 0;
     const endNum = state.viewTableTab === '11-20' ? 20 : 10;
     if (state.viewTableNum < startNum || state.viewTableNum > endNum) {
       state.viewTableNum = startNum;
@@ -1036,9 +1193,17 @@ document.addEventListener('DOMContentLoaded', function () {
     grid.innerHTML = html;
     grid.querySelectorAll('.table-num-btn').forEach(function (b) {
       b.addEventListener('click', function () {
-        state.viewTableNum = parseInt(b.getAttribute('data-num'), 10);
+        const chosenNum = parseInt(b.getAttribute('data-num'), 10);
+        if (!state.isSpeakingSequence) {
+          stopTablesSpeech(false);
+        }
+        state.viewTableNum = chosenNum;
         state.revealedCells = {};
         renderTablesView();
+        if (state.soundEnabled && !state.isSpeakingSequence) {
+          setSpeechStatus('Tabla del ' + chosenNum);
+          speakSpanishText('La tabla del ' + chosenNum);
+        }
       });
     });
 
@@ -1050,11 +1215,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const rowsGrid = document.getElementById('tables-rows-grid');
     let rHtml = '';
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 0; i <= 10; i++) {
       const prod = state.viewTableNum * i;
       const hidden = state.hideTableResults && !state.revealedCells[i];
+      const isSpeakingRow = state.speakingRowIndex === i;
+      const rowStyle = isSpeakingRow
+        ? 'background:#dcfce7; border-color:#16a34a; box-shadow:0 0 0 2px #86efac;'
+        : '';
       rHtml += (
-        '<button type="button" class="table-row-btn" data-f="' + i + '">' +
+        '<button type="button" class="table-row-btn" data-f="' + i + '" style="' + rowStyle + '">' +
           '<span>' + state.viewTableNum + ' × ' + i + '</span>' +
           '<span style="color:#94a3b8;">=</span>' +
           (hidden ? '<span class="table-result-badge hidden-val">? Ver</span>' : '<span class="table-result-badge">' + prod + '</span>') +
@@ -1064,10 +1233,21 @@ document.addEventListener('DOMContentLoaded', function () {
     rowsGrid.innerHTML = rHtml;
     rowsGrid.querySelectorAll('.table-row-btn').forEach(function (rb) {
       rb.addEventListener('click', function () {
-        if (!state.hideTableResults) return;
         const f = parseInt(rb.getAttribute('data-f'), 10);
-        state.revealedCells[f] = !state.revealedCells[f];
-        renderTablesView();
+        let wasHidden = false;
+        if (state.hideTableResults) {
+          wasHidden = !state.revealedCells[f];
+          state.revealedCells[f] = !state.revealedCells[f];
+          renderTablesView();
+        }
+        if (state.soundEnabled && !state.isSpeakingSequence) {
+          const prod = state.viewTableNum * f;
+          if (state.hideTableResults && wasHidden) {
+            speakSpanishText(state.viewTableNum + ' por ' + f + ', ¿cuánto es?');
+          } else {
+            speakSpanishText(state.viewTableNum + ' por ' + f + ' igual a ' + prod);
+          }
+        }
       });
     });
   }
@@ -1107,9 +1287,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
   }
 
-  /* =======================================================================
-     MODALES: BIENVENIDA, PERFIL Y CÓDIGO DE SEGURIDAD
-     ======================================================================= */
   function renderAvatarPicker(containerId, currentAvatar, onSelect) {
     const el = document.getElementById(containerId);
     el.innerHTML = AVATARS.map(function (av) {
@@ -1254,6 +1431,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('#tables-mode-tabs .mode-btn[data-tview]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        stopTablesSpeech(false);
         state.viewTableTab = btn.getAttribute('data-tview');
         state.revealedCells = {};
         renderTablesView();
@@ -1274,7 +1452,43 @@ document.addEventListener('DOMContentLoaded', function () {
       renderTablesView();
     });
 
+    document.getElementById('btn-toggle-tables-sound').addEventListener('click', function () {
+      state.soundEnabled = !state.soundEnabled;
+      if (!state.soundEnabled) {
+        stopTablesSpeech(false);
+        setSpeechStatus('Sonido desactivado');
+      } else {
+        setSpeechStatus('Voz en español activada');
+        speakSpanishText('Sonido activado', { force: true });
+      }
+      updateSoundButtonUI();
+    });
+
+    document.getElementById('btn-speak-current-table').addEventListener('click', function () {
+      stopTablesSpeech(false);
+      const token = ++speechJobToken;
+      state.isSpeakingSequence = true;
+      readSingleTableAloud(state.viewTableNum, token).then(function (ok) {
+        if (token === speechJobToken) {
+          state.isSpeakingSequence = false;
+          state.speakingRowIndex = null;
+          renderTablesView();
+          setSpeechStatus(ok ? ('Tabla del ' + state.viewTableNum + ' terminada') : 'Lectura detenida');
+        }
+      });
+    });
+
+    document.getElementById('btn-speak-0-12').addEventListener('click', function () {
+      playTablesZeroToTwelveSequence();
+    });
+
+    document.getElementById('btn-stop-tables-speech').addEventListener('click', function () {
+      stopTablesSpeech(true);
+      renderTablesView();
+    });
+
     document.getElementById('btn-practice-selected-table').addEventListener('click', function () {
+      stopTablesSpeech(false);
       state.matesMode = 'multiplicar';
       state.selectedMatesTable = String(state.viewTableNum);
       startRound('subject', 'mates');
@@ -1445,9 +1659,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (typeof ENGINE.activeCustomCleanup === 'function') {
       try {
         ENGINE.activeCustomCleanup();
-      } catch (e) {
-        // Ignorar errores de limpieza
-      }
+      } catch (e) {}
       ENGINE.activeCustomCleanup = null;
     }
   }
@@ -1484,13 +1696,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const hdrPts = document.getElementById('header-points');
         if (hdrPts) hdrPts.textContent = p.points;
       }
-    } catch (e) {
-      // Ignorar si está restringido
-    }
+    } catch (e) {}
   }
 
   const BUILTIN_GAMES = [
-    { id: 'tablas_reto', icon: '✖️', name: 'Tablas Exprés', desc: 'Acierta multiplicaciones del 1 al 10 contrarreloj.', badge: '+15 pts', subj: 'mates', bg: 'bg-mates' },
+    { id: 'tablas_reto', icon: '✖️', name: 'Tablas Exprés', desc: 'Acierta multiplicaciones del 0 al 20 contrarreloj.', badge: '+15 pts', subj: 'mates', bg: 'bg-mates' },
     { id: 'memory_vocab', icon: '🃏', name: 'Memory Idiomas', desc: 'Encuentra las parejas entre castellano, valencià e inglés.', badge: '+25 pts', subj: 'valencia', bg: 'bg-valencia' },
     { id: 'sopa_letras', icon: '🔤', name: 'Sopa de Letras', desc: 'Descubre las palabras escondidas en la cuadrícula.', badge: '+20 pts', subj: 'lengua', bg: 'bg-lengua' },
     { id: 'el_intruso', icon: '🕵️', name: 'El Intruso', desc: 'Detecta la palabra o elemento que no pertenece al grupo.', badge: '+15 pts', subj: 'cmedio', bg: 'bg-cmedio' },
@@ -1724,8 +1934,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const id = game.id;
 
     if (id === 'tablas_reto') {
-      const a = randInt(2, 10);
-      const b = randInt(1, 10);
+      const a = randInt(0, 12);
+      const b = randInt(0, 10);
       const ans = a * b;
       const set = new Set([ans]);
       while (set.size < 4) {
