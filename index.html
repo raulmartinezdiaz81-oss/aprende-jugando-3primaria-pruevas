@@ -13,12 +13,86 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon.svg" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=2" />
     <title>Aprende Jugando</title>
   </head>
   <body>
     <div data-generated-space-root=""></div>
     <noscript><p style="font-family:sans-serif;padding:1rem">Aprende Jugando necesita JavaScript para funcionar.</p></noscript>
-    <script src="./app.js" type="module"></script>
+    <script>
+      /* Vigilante de arranque: si el juego no llega a la pantalla
+         principal (error JS, red caída, caché vieja del juego anterior),
+         ofrece reintentar en vez de quedarse en «Cargando tu mundo…».
+         Limpiar la caché solo borra archivos, nunca el progreso. */
+      (function () {
+        var started = Date.now();
+        var overlay = null;
+        function mainVisible() {
+          var root = document.querySelector("[data-generated-space-root]");
+          if (!root || !root.children.length) return false;
+          if ((root.textContent || "").indexOf("Cargando tu mundo") !== -1) return false;
+          return !!root.querySelector("nav, header, main");
+        }
+        function clearCacheAndReload() {
+          var done = function () {
+            window.location.replace(window.location.pathname + "?v=" + Date.now());
+          };
+          var jobs = [];
+          if ("caches" in window) {
+            jobs.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+            }));
+          }
+          if ("serviceWorker" in navigator) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+            }));
+          }
+          Promise.all(jobs).then(done, done);
+        }
+        function show() {
+          if (overlay || mainVisible()) return;
+          overlay = document.createElement("div");
+          overlay.setAttribute("role", "alert");
+          overlay.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#ffffff;border-radius:22px;padding:16px;box-shadow:0 20px 36px -12px rgba(14,55,95,.6);font-family:system-ui,sans-serif;color:#16324f;text-align:center";
+          var title = document.createElement("p");
+          title.textContent = "El juego está tardando en cargar";
+          title.style.cssText = "font-weight:800;font-size:18px;margin:0 0 4px";
+          var msg = document.createElement("p");
+          msg.textContent = "Tu progreso y tu dinero están guardados en este navegador y no se borran.";
+          msg.style.cssText = "font-weight:700;color:#4d6f8f;margin:0 0 10px";
+          var retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Reintentar";
+          retry.style.cssText = "display:block;width:100%;padding:12px 16px;border:0;border-radius:16px;background:#ff7a1a;color:#ffffff;font-size:17px;font-weight:800";
+          retry.addEventListener("click", function () { window.location.reload(); });
+          var clear = document.createElement("button");
+          clear.type = "button";
+          clear.textContent = "Borrar la caché y reintentar";
+          clear.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px 16px;border:2px solid rgba(22,50,79,.15);border-radius:16px;background:#ffffff;color:#16324f;font-size:17px;font-weight:800";
+          clear.addEventListener("click", clearCacheAndReload);
+          overlay.appendChild(title);
+          overlay.appendChild(msg);
+          overlay.appendChild(retry);
+          overlay.appendChild(clear);
+          document.body.appendChild(overlay);
+        }
+        var timer = setInterval(function () {
+          if (mainVisible()) {
+            if (overlay) overlay.remove();
+            clearInterval(timer);
+            return;
+          }
+          if (Date.now() - started > 12000) show();
+          if (Date.now() - started > 180000) clearInterval(timer);
+        }, 2000);
+        window.addEventListener("error", function (event) {
+          var target = event && event.target;
+          var isScript = target && (target.tagName === "SCRIPT" || target.tagName === "LINK");
+          if ((isScript || !target) && !mainVisible() && Date.now() - started > 3000) show();
+        }, true);
+      })();
+    </script>
+    <script src="./app.js?v=2" type="module"></script>
   </body>
 </html>
